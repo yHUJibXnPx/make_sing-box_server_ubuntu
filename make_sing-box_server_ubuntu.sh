@@ -491,16 +491,16 @@ echo "当前 sing-box 版本：${SING_BOX_ACTUAL_VERSION}"
 # 服务端功能底线：Hysteria2 obfs 等需要 1.14+
 if ! printf '%s\n' "${_SB_VER}" | grep -qE '^1\.(1[4-9]|[2-9][0-9])([.]|$)|^([2-9])([.]|$)'; then
   echo "✘ 当前 sing-box ${SING_BOX_ACTUAL_VERSION} 低于 1.14.0；本脚本的 Hysteria2 obfs 配置要求 1.14.0+。" >&2
-  echo "  请使用默认 testing，或设置 SING_BOX_VERSION=v1.14.0-beta.4（以后可换成 1.14+ stable）。" >&2
+  echo "  请使用默认 testing，或设置类似 SING_BOX_VERSION=v1.14.0-beta.4（以后可换成 1.14+ stable）。" >&2
   exit 1
 fi
 
 # ==================== sing-box 版本/Schema 说明 ====================
-# 默认 testing：使用当前最新 1.14.x 预发布系列。稳定环境可设置：
+# 默认 testing：使用当前最新预发布系列。稳定环境可设置：
 #   SING_BOX_CHANNEL=stable bash make_sing-box_server_ubuntu_v2.sh
 # 或固定：
 #   SING_BOX_VERSION=v1.14.0-beta.4 bash make_sing-box_server_ubuntu_v2.sh
-# Hysteria2 obfs 使用 sing-box 1.14+ 原生结构；XHTTP 不伪造。
+# Hysteria2 obfs 使用 sing-box 原生结构；XHTTP 不伪造。
 # ===============================================================
 # ==================== 配置区 ====================
 export PATH=$PATH:"${WORKDIR}/sing-boxs":"${WORKDIR}/"
@@ -1069,6 +1069,7 @@ PACKET_ENCODING='xudp'
 
 # 自定义域名
 _PROXY_DOMAIN_SUFFIXES='"i5stuw.com", "olddriverapp.com", "4listenapp.com", "66img.cc", "kandeshu.com", "flurry.com", "umeng.com", "m.taobao.com", "xn--tlqu4rt97b3jfmwiqta.com"'
+_PROXY_DOMAIN_SUFFIXES_STEAM='"steamcontent.com", "steampowered.com", "steamcommunity.com", "steamstatic.com", "steamserver.net", "steamchina.com", "valvesoftware.com"'
 
 # ── 广告屏蔽域名（DNS rules + route rules，原来重复6次）────────
 _AD_DOMAINS='"books-analytics-events.apple.com",
@@ -1142,6 +1143,7 @@ _DNS_BLOCK_1114='    "servers": [
         ], "server": "dns_block", "disable_cache": true },
       { "domain_suffix": [ '"${_PROXY_DOMAIN_SUFFIXES}"' ], "query_type": [ "A", "AAAA" ], "server": "解析FAKEIP_469138946ba5fa" },
       { "rule_set": [ "geosite-private", "geosite-cn" ], "server": "解析ALIDNS_469138946ba5fa" },
+      { "domain_suffix": [ '"${_PROXY_DOMAIN_SUFFIXES_STEAM}"' ], "server": "解析CLOUDFLAREDNS_469138946ba5fa" },
       { "query_type": [ "A", "AAAA" ], "server": "解析FAKEIP_469138946ba5fa" },
       { "rule_set": "geosite-duolingo", "server": "解析CLOUDFLAREDNS_469138946ba5fa" },
       { "rule_set": "category-ai-!cn", "server": "解析CLOUDFLAREDNS_469138946ba5fa" },
@@ -1632,7 +1634,7 @@ gen_client() {
     _D_ROUTE_TAIL='    "final": "代理_469138946ba5fa",
     "auto_detect_interface": true'
     else
-    # 最新版（client.json / OpenWrt）— 对齐 sing-box 1.14 DNS schema
+    # 最新版（client.json / OpenWrt）— 对齐 sing-box DNS schema
     _D_DNS="${_DNS_SERVERS}
     \"rules\": [
       { \"action\": \"evaluate\", \"server\": \"解析HOSTS_469138946ba5fa\" },
@@ -1641,6 +1643,7 @@ gen_client() {
       { \"domain\": [ ${_AD_DOMAINS} ], \"action\": \"predefined\", \"rcode\": \"NXDOMAIN\" },
       { \"domain_suffix\": [ ${_PROXY_DOMAIN_SUFFIXES} ], \"query_type\": [ \"A\", \"AAAA\" ], \"server\": \"解析FAKEIP_469138946ba5fa\" },
       { \"rule_set\": [ \"geosite-private\", \"geosite-cn\" ], \"server\": \"解析ALIDNS_469138946ba5fa\" },
+      { \"domain_suffix\": [ ${_PROXY_DOMAIN_SUFFIXES_STEAM} ], \"server\": \"解析CLOUDFLAREDNS_469138946ba5fa\" },
       { \"query_type\": [ \"A\", \"AAAA\" ], \"server\": \"解析FAKEIP_469138946ba5fa\" },
       { \"rule_set\": \"geosite-duolingo\", \"server\": \"解析CLOUDFLAREDNS_469138946ba5fa\" },
       { \"rule_set\": \"category-ai-!cn\", \"server\": \"解析CLOUDFLAREDNS_469138946ba5fa\" },
@@ -1717,6 +1720,7 @@ $(get_shared_outbounds)${_EXTRA_OBS}
       ${_PRIVATE_RULE}
       { "rule_set": "geosite-cn", "outbound": "直连_469138946ba5fa" },
       { "rule_set": "geoip-cn", "outbound": "直连_469138946ba5fa" },
+      { "ip_cidr": ["::/0"], "action": "reject" },
       { "rule_set": "category-ai-!cn", "outbound": "智能_469138946ba5fa" },
       { "rule_set": "geosite-geolocation-!cn", "outbound": "代理_469138946ba5fa" }
     ],
