@@ -1269,13 +1269,7 @@ cat > ${WORKDIR}/config.json <<469138946ba5fa
     ],
     "rules": [
       { "action": "evaluate", "server": "解析HOSTS_469138946ba5fa" },
-      { "match_response": true, "response_rcode": "NOERROR", "action": "respond" },
-      { "rule_set": [ "geosite-category-ads-all", "megamori" ], "action": "predefined", "rcode": "NXDOMAIN" },
-      {
-        "domain": [
-          ${_AD_DOMAINS}
-        ], "action": "predefined", "rcode": "NXDOMAIN"
-      }
+      { "match_response": true, "response_rcode": "NOERROR", "action": "respond" }
     ],
     "final": "解析CLOUDFLAREDNS_469138946ba5fa"
   },
@@ -1302,25 +1296,6 @@ cat > ${WORKDIR}/config.json <<469138946ba5fa
   ],
   "route": {
     "rules": [
-      { "protocol": "dns", "action": "hijack-dns" },
-      { "port": 53, "action": "hijack-dns" },
-      {
-        "process_name": [
-          "sing-box.exe",
-          "sing-box",
-          "io.nekohasekai.sfa"
-        ],
-        "outbound": "代理_469138946ba5fa"
-      },
-      {
-        "rule_set": [ "geosite-category-ads-all", "megamori" ],
-        "action": "reject"
-      },
-      {
-        "domain": [
-          ${_AD_DOMAINS}
-        ], "action": "reject"
-      },
       {
         "inbound": [
           "${INBOUND_HYSTERIA2}",
@@ -1332,11 +1307,8 @@ cat > ${WORKDIR}/config.json <<469138946ba5fa
           "${INBOUND_VMESS_WS_TLS}",
           "${INBOUND_VLESS_WS}"
         ], "action": "sniff"
-      }
-    ],
-    "rule_set": [
-      { "type": "remote", "tag": "geosite-category-ads-all", "format": "binary", "url": "https://github.com/SagerNet/sing-geosite/raw/refs/heads/rule-set/geosite-category-ads-all.srs", "http_client": "全局HTTP客户端路由DEFAULT", "update_interval": "24h0m0s" },
-      { "type": "remote", "tag": "megamori", "format": "binary", "url": "https://github.com/neomikanagi/megamori/raw/refs/heads/main/megamori.srs", "http_client": "全局HTTP客户端路由DEFAULT", "update_interval": "24h0m0s" }
+      },
+      { "protocol": "dns", "action": "hijack-dns" }
     ],
     "final": "代理_469138946ba5fa",
     "auto_detect_interface": true,
@@ -1608,6 +1580,7 @@ gen_client() {
   local _EXTRA_OBS="$4"
   local _PRIVATE_RULE="$5"
   local _ANYTLS_BLOCK="$6"
+  local _PROFILE="${7:-full}"   # full = client.json / 1.11.4；gateway = OpenWrt 网关
 
   local _D_DNS
   local _D_INBOUNDS
@@ -1621,6 +1594,30 @@ gen_client() {
     _ANYTLS_REF=""
   else
     _ANYTLS_REF="\"${OUTBOUND_ANYTLS}\", "
+  fi
+
+  # ── Profile 片段：full 保留广告/duolingo，gateway 全部为空 ──────────
+  local _ADS_DNS_RULES="" _ADS_ROUTE_RULES="" _DUO_DNS_RULE="" _DUO_ROUTE_RULES="" _RS_LATEST=""
+  if [ "$_PROFILE" = "full" ]; then
+    _ADS_DNS_RULES=$(cat <<FRAG_ADS_DNS
+      { "rule_set": [ "geosite-category-ads-all", "megamori" ], "action": "predefined", "rcode": "NXDOMAIN" },
+      { "domain": [ ${_AD_DOMAINS} ], "action": "predefined", "rcode": "NXDOMAIN" },
+FRAG_ADS_DNS
+)
+    _ADS_ROUTE_RULES=$(cat <<FRAG_ADS_ROUTE
+      { "rule_set": [ "geosite-category-ads-all", "megamori" ], "action": "reject" },
+      { "domain": [ ${_AD_DOMAINS} ], "action": "reject" },
+FRAG_ADS_ROUTE
+)
+    _DUO_DNS_RULE='      { "rule_set": "geosite-duolingo", "server": "解析CLOUDFLAREDNS_469138946ba5fa" },'
+    _DUO_ROUTE_RULES='      { "package_name": ["com.duolingo"], "outbound": "自动_469138946ba5fa" },
+      { "rule_set": "geosite-duolingo", "outbound": "自动_469138946ba5fa" },'
+    _RS_LATEST="${_ROUTE_RULESETS}"
+  else
+    # 网关版：从完整列表里剔除 ads-all / megamori / duolingo，并去掉新的最后一行的尾逗号
+    _RS_LATEST=$(printf '%s\n' "${_ROUTE_RULESETS}" \
+      | grep -v -e '"geosite-category-ads-all"' -e '"megamori"' -e '"geosite-duolingo"' \
+      | sed '$ s/,[[:space:]]*$//')
   fi
 
   if [ "$_OUTFILE" = "client_1.11.4.json" ]; then
@@ -1639,13 +1636,12 @@ gen_client() {
     \"rules\": [
       { \"action\": \"evaluate\", \"server\": \"解析HOSTS_469138946ba5fa\" },
       { \"match_response\": true, \"response_rcode\": \"NOERROR\", \"action\": \"respond\" },
-      { \"rule_set\": [ \"geosite-category-ads-all\", \"megamori\" ], \"action\": \"predefined\", \"rcode\": \"NXDOMAIN\" },
-      { \"domain\": [ ${_AD_DOMAINS} ], \"action\": \"predefined\", \"rcode\": \"NXDOMAIN\" },
+${_ADS_DNS_RULES}
       { \"domain_suffix\": [ ${_PROXY_DOMAIN_SUFFIXES} ], \"query_type\": [ \"A\", \"AAAA\" ], \"server\": \"解析FAKEIP_469138946ba5fa\" },
       { \"rule_set\": [ \"geosite-private\", \"geosite-cn\" ], \"server\": \"解析ALIDNS_469138946ba5fa\" },
       { \"domain_suffix\": [ ${_PROXY_DOMAIN_SUFFIXES_STEAM} ], \"server\": \"解析CLOUDFLAREDNS_469138946ba5fa\" },
       { \"query_type\": [ \"A\", \"AAAA\" ], \"server\": \"解析FAKEIP_469138946ba5fa\" },
-      { \"rule_set\": \"geosite-duolingo\", \"server\": \"解析CLOUDFLAREDNS_469138946ba5fa\" },
+${_DUO_DNS_RULE}
       { \"rule_set\": \"category-ai-!cn\", \"server\": \"解析CLOUDFLAREDNS_469138946ba5fa\" },
       { \"rule_set\": \"geosite-geolocation-!cn\", \"server\": \"解析CLOUDFLAREDNS_469138946ba5fa\" }
     ],
@@ -1666,7 +1662,7 @@ gen_client() {
       \"endpoint_independent_nat\": true
     }"
 
-    _D_RULESETS="${_ROUTE_RULESETS}"
+    _D_RULESETS="${_RS_LATEST}"
 
     _D_EXP="    \"cache_file\": { \"enabled\": true, \"path\": \"sing-box-cache.db\", \"store_fakeip\": true, \"store_dns\": true },
     \"clash_api\": { \"external_controller\": \":9999\", \"external_ui\": \"ui\", \"external_ui_download_url\": \"https://github.com/Zephyruso/zashboard/releases/latest/download/dist.zip\", \"external_ui_download_detour\": \"代理_469138946ba5fa\" }"
@@ -1711,11 +1707,9 @@ $(get_shared_outbounds)${_EXTRA_OBS}
       { "port": 53, "action": "hijack-dns" },
       { "domain_suffix": [ ${_PROXY_DOMAIN_SUFFIXES} ], "outbound": "自动_469138946ba5fa" },
       { "port": [110, 143, 25, 465, 587, 993, 994, 995], "outbound": "自动_469138946ba5fa" },
-      { "package_name": ["com.duolingo"], "outbound": "自动_469138946ba5fa" },
-      { "rule_set": "geosite-duolingo", "outbound": "自动_469138946ba5fa" },
+${_DUO_ROUTE_RULES}
       { "process_name": [ "sing-box.exe", "sing-box", "io.nekohasekai.sfa" ], "outbound": "直连_469138946ba5fa" },
-      { "rule_set": [ "geosite-category-ads-all", "megamori" ], "action": "reject" },
-      { "domain": [ ${_AD_DOMAINS} ], "action": "reject" },
+${_ADS_ROUTE_RULES}
       { "ip_is_private": true, "outbound": "直连_469138946ba5fa" },
       ${_PRIVATE_RULE}
       { "rule_set": "geosite-cn", "outbound": "直连_469138946ba5fa" },
@@ -1750,7 +1744,8 @@ gen_client "client_openwrt_sing-box.json" \
   "" \
   "" \
   "" \
-  "$(get_shared_outbounds_anytls)"
+  "$(get_shared_outbounds_anytls)" \
+  "gateway"
 
 # ── 1.11.4 版 ────────────────────────────────────────────────
 gen_client "client_1.11.4.json" \
