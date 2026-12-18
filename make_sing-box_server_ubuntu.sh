@@ -268,44 +268,27 @@ gen_free_random_ports() {
 
 # 获取 VPS 对外身份（优先返回绑定的域名，否则返回公网IP）
 get_vps_identity() {
-    local domain=""
-    local ip=""
+    local ip="" url domain
+    for url in ifconfig.me icanhazip.com ip.sb; do
+        ip=$(curl -s -4 --connect-timeout 4 -m 6 "$url" 2>/dev/null) || ip=""
+        [[ "$ip" =~ ^[0-9]+(\.[0-9]+){3}$ ]] && break
+        ip=""
+    done
+    [ -n "$ip" ] || { echo "无法获取公网IP"; return 0; }
 
-    set +e
-    domain=$(curl -s --connect-timeout 4 -m 6 http://169.254.169.254/latest/meta-data/public-hostname 2>/dev/null)
-    set -e
-    if [ -n "$domain" ] && [ "$domain" != "404" ]; then
-        case "$domain" in 
-            *"Not Found"*) ;;
-            *) echo "$domain"; return 0 ;;
-        esac
-    fi
-
-    set +e
-    domain=$(curl -s --connect-timeout 3 -m 5 http://169.254.169.254/2009-04-04/meta-data/hostname 2>/dev/null ||
-             curl -s --connect-timeout 3 -m 5 http://169.254.169.254/latest/meta-data/hostname 2>/dev/null)
-    set -e
-    if [ -n "$domain" ] && [ "$domain" != "404" ]; then
-        echo "$domain"
-        return 0
-    fi
-
-    set +e
-    ip=$(curl -s -4 --connect-timeout 4 ifconfig.me 2>/dev/null ||
-         curl -s -4 --connect-timeout 4 icanhazip.com 2>/dev/null ||
-         curl -s -4 --connect-timeout 4 ip.sb)
-    set -e
-    if [ -n "$ip" ]; then
-        domain=$(host "$ip" 2>/dev/null | awk '/domain name pointer/ {print $NF}' | sed 's/\.$//')
-        if [ -n "$domain" ]; then
-            case "$domain" in 
-                *"not found"*) ;;
-                *) echo "$domain"; return 0 ;;
-            esac
+    # 域名只有能解析回公网 IP 才采用，否则客户端会连不上
+    for domain in \
+        "$(curl -sf --connect-timeout 3 -m 5 http://169.254.169.254/latest/meta-data/public-hostname 2>/dev/null)" \
+        "$(curl -sf --connect-timeout 3 -m 5 http://169.254.169.254/2009-04-04/meta-data/hostname 2>/dev/null)" \
+        "$(curl -sf --connect-timeout 3 -m 5 http://169.254.169.254/latest/meta-data/hostname 2>/dev/null)" \
+        "$(host "$ip" 2>/dev/null | awk '/domain name pointer/ {print $NF; exit}' | sed 's/\.$//')"
+    do
+        [[ "$domain" =~ ^[A-Za-z0-9.-]+$ ]] || continue
+        if getent ahostsv4 "$domain" 2>/dev/null | awk '{print $1}' | grep -qxF "$ip"; then
+            echo "$domain"; return 0
         fi
-    fi
-
-    echo "${ip:-$(curl -s -4 --connect-timeout 5 ifconfig.me || echo "无法获取公网IP")}"
+    done
+    echo "$ip"
 }
 
 # 函数：尝试获取网页内容
@@ -544,7 +527,7 @@ gen_many_short_ids() {
 # ==================== 变量区 ====================
 echo "正在获取服务器IP..."
 set +e
-SERVER_IP=$(get_vps_identity 2>&1 || echo "NULL.NULL.NULL.NULL")
+SERVER_IP="${SERVER_ADDR:-$(get_vps_identity || echo "NULL.NULL.NULL.NULL")}"
 set -e
 echo "VPS Domain/IP：$SERVER_IP"
 
@@ -832,7 +815,7 @@ OUTBOUND_VMESS_WS_TLS="${NODE_REGION_TAG}vmess-ws-tls-out-$(gen_uuid | tr -d '-'
 #OUTBOUND_VMESS_WS="vmess-ws-out-$(gen_uuid | tr -d '-')"
 OUTBOUND_VLESS_WS="${NODE_REGION_TAG}vless-ws-out-$(gen_uuid | tr -d '-')"
 
-FINGERPRINT_TYPE="firefox"
+#FINGERPRINT_TYPE="firefox"
 
 # 生成随机值
 UUID_VLESS=$(gen_uuid)
@@ -1386,7 +1369,7 @@ sleep 10
 #   若日志中含特殊字符或 shell 元字符，eval 会执行任意代码
 # =====================================================================
 #CLOUDFLARED_DOMAIN_VMESS_WS=$(grep -oE "https://[a-zA-Z0-9.-]+\.trycloudflare\.com" "${WORKDIR}/cloudflared_${PORT_VMESS_WS}.log" 2>/dev/null | head -n 1 | sed 's|https://||')
-CLOUDFLARED_DOMAIN_VLESS_WS=$(grep -oE "https://[a-zA-Z0-9.-]+\.trycloudflare\.com" "${WORKDIR}/cloudflared_${PORT_VLESS_WS}.log" 2>/dev/null | head -n 1 | sed 's|https://||')
+CLOUDFLARED_DOMAIN_VLESS_WS=$(grep -oE "https://[a-zA-Z0-9.-]+\.trycloudflare\.com" "${WORKDIR}/cloudflared_${PORT_VLESS_WS}.log" 2>/dev/null | head -n 1 | sed 's|https://||') || true
 
 #if [ -z "$CLOUDFLARED_DOMAIN_VMESS_WS" ]; then
 if [ -z "$CLOUDFLARED_DOMAIN_VLESS_WS" ]; then
@@ -1397,10 +1380,10 @@ fi
 echo "Cloudflared 域名: ${CLOUDFLARED_DOMAIN_VLESS_WS}"
 
 # 变量配置区
-SERVER_CFNAT="127.0.0.1"
-PORT_CFNAT="1234"
-CLOUDFLARED_PROXYIP="cloudflare.182682.xyz"
-CLOUDFLARED_PROXYIP_PORT="443"
+SERVER_CFNAT="${SERVER_CFNAT:-127.0.0.1}"
+PORT_CFNAT="${PORT_CFNAT:-1234}"
+CLOUDFLARED_PROXYIP="${CLOUDFLARED_PROXYIP:-cloudflare.182682.xyz}"
+CLOUDFLARED_PROXYIP_PORT="${CLOUDFLARED_PROXYIP_PORT:-443}"
 
 # ── Cloudflare CDN 节点（数据驱动循环，新增/删除只改数组）────
 # 格式: "标签名|服务器|端口|TLS(tls或空)"
