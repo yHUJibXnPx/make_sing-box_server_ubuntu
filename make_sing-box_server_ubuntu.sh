@@ -1097,66 +1097,6 @@ _ROUTE_RULESETS='      { "type": "remote", "tag": "geoip-cn", "format": "binary"
       { "type": "remote", "tag": "category-ai-!cn", "format": "binary", "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/category-ai-!cn.srs", "http_client": "全局HTTP客户端路由代理", "update_interval": "24h0m0s" },
       { "type": "remote", "tag": "geosite-duolingo", "format": "binary", "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/duolingo.srs", "http_client": "全局HTTP客户端路由代理", "update_interval": "24h0m0s" }'
 
-# ── 1.11.4 专属 route rule_sets 配置块 ─────────────────────────────────────
-_ROUTE_RULESETS_1114='      { "type": "remote", "tag": "geoip-cn", "format": "binary", "url": "https://raw.githubusercontent.com/SagerNet/sing-geoip/rule-set/geoip-cn.srs", "download_detour": "代理_469138946ba5fa", "update_interval": "24h0m0s" },
-      { "type": "remote", "tag": "geosite-private", "format": "binary", "url": "https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-private.srs", "download_detour": "代理_469138946ba5fa", "update_interval": "24h0m0s" },
-      { "type": "remote", "tag": "geosite-cn", "format": "binary", "url": "https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-cn.srs", "download_detour": "代理_469138946ba5fa", "update_interval": "24h0m0s" },
-      { "type": "remote", "tag": "geosite-geolocation-!cn", "format": "binary", "url": "https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-geolocation-!cn.srs", "download_detour": "代理_469138946ba5fa", "update_interval": "24h0m0s" },
-      { "type": "remote", "tag": "geosite-category-ads-all", "format": "binary", "url": "https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-category-ads-all.srs", "download_detour": "代理_469138946ba5fa", "update_interval": "24h0m0s" },
-      { "type": "remote", "tag": "megamori", "format": "binary", "url": "https://raw.githubusercontent.com/neomikanagi/megamori/main/megamori.srs", "download_detour": "代理_469138946ba5fa", "update_interval": "24h0m0s" },
-      { "type": "remote", "tag": "category-ai-!cn", "format": "binary", "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/category-ai-!cn.srs", "download_detour": "代理_469138946ba5fa", "update_interval": "24h0m0s" },
-      { "type": "remote", "tag": "geosite-duolingo", "format": "binary", "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/duolingo.srs", "download_detour": "代理_469138946ba5fa", "update_interval": "24h0m0s" }'
-
-# ── 1.11.4 专属 DNS 配置块 ─────────────────────────────────────
-_DNS_BLOCK_1114='    "servers": [
-      { "tag": "解析223555_469138946ba5fa", "detour": "直连_469138946ba5fa", "address": "223.5.5.5" },
-      { "tag": "解析ALIDNS_469138946ba5fa", "detour": "直连_469138946ba5fa", "address_resolver": "解析223555_469138946ba5fa", "address": "https://dns.alidns.com/dns-query" },
-      { "tag": "解析DOH_469138946ba5fa", "detour": "直连_469138946ba5fa", "address_resolver": "解析223555_469138946ba5fa", "address": "https://doh.pub/dns-query" },
-      { "tag": "解析CLOUDFLAREDNS_469138946ba5fa", "detour": "代理_469138946ba5fa", "address_resolver": "解析223555_469138946ba5fa", "address": "https://cloudflare-dns.com/dns-query" },
-      { "tag": "解析GOOGLE_469138946ba5fa", "detour": "代理_469138946ba5fa", "address_resolver": "解析223555_469138946ba5fa", "address": "https://dns.google/dns-query" },
-      { "tag": "解析FAKEIP_469138946ba5fa", "address": "fakeip" },
-      { "tag": "dns_block", "address": "rcode://name_error" }
-    ],
-    "rules": [
-      { "outbound": "any", "server": "解析ALIDNS_469138946ba5fa" },
-      { "rule_set": [ "geosite-category-ads-all", "megamori" ], "server": "dns_block", "disable_cache": true },
-      {
-        "domain": [
-          '"${_AD_DOMAINS}"'
-        ], "server": "dns_block", "disable_cache": true },
-      { "domain_suffix": [ '"${_PROXY_DOMAIN_SUFFIXES}"' ], "query_type": [ "A", "AAAA" ], "server": "解析FAKEIP_469138946ba5fa" },
-      { "rule_set": [ "geosite-private", "geosite-cn" ], "server": "解析ALIDNS_469138946ba5fa" },
-      { "domain_suffix": [ '"${_PROXY_DOMAIN_SUFFIXES_STEAM}"' ], "server": "解析CLOUDFLAREDNS_469138946ba5fa" },
-      { "query_type": [ "A", "AAAA" ], "server": "解析FAKEIP_469138946ba5fa" },
-      { "rule_set": "geosite-duolingo", "server": "解析CLOUDFLAREDNS_469138946ba5fa" },
-      { "rule_set": "category-ai-!cn", "server": "解析CLOUDFLAREDNS_469138946ba5fa" },
-      { "rule_set": "geosite-geolocation-!cn", "server": "解析CLOUDFLAREDNS_469138946ba5fa" }
-    ],
-    "final": "解析CLOUDFLAREDNS_469138946ba5fa",
-    "strategy": "prefer_ipv4",
-    "reverse_mapping": true,
-    "cache_capacity": 4096,
-    "fakeip": { "enabled": true, "inet4_range": "198.18.0.0/15", "inet6_range": "fc00::/18" }'
-
-# ── 1.11.4 专属 Inbounds 配置块 ────────────────────────────────
-_INBOUNDS_1114='    { "type": "mixed", "tag": "混合入站_469138946ba5fa", "listen": "127.0.0.1", "listen_port": 7890 },
-    {
-      "type": "tun",
-      "stack": "system",
-      "tag": "TUN入站_469138946ba5fa",
-      "endpoint_independent_nat": true,
-      "address": [ "172.19.0.1/28", "fdfe:dcba:9876::1/126" ],
-      "auto_route": true,
-      "strict_route": false,
-      "platform": { "http_proxy": { "enabled": true, "server": "127.0.0.1", "server_port": 7890 } }
-    }'
-
-# ── 1.11.4 专属 Experimental 配置块 ────────────────────────────
-#https://github.com/Zephyruso/zashboard/releases/latest/download/dist.zip
-#https://github.com/SagerNet/sing-box-dashboard/archive/refs/heads/main.zip
-_EXP_BLOCK_1114='    "cache_file": { "enabled": true, "path": "sing-box-cache.db", "store_rdrc": true, "store_fakeip": true },
-    "clash_api": { "external_controller": "127.0.0.1:9999", "external_ui": "ui", "external_ui_download_url": "https://github.com/Zephyruso/zashboard/releases/latest/download/dist.zip", "external_ui_download_detour": "代理_469138946ba5fa" }'
-
 # ── 最新版本 DNS servers（client.json + openwrt 完全相同）────────
 _DNS_SERVERS='    "servers": [
       {
@@ -1563,15 +1503,15 @@ gen_client() {
   local _EXTRA_OBS="$4"
   local _PRIVATE_RULE="$5"
   local _ANYTLS_BLOCK="$6"
-  local _PROFILE="${7:-full}"   # full = client.json / 1.11.4；gateway = OpenWrt 网关
+  local _PROFILE="${7:-full}"   # full = client.json；gateway = OpenWrt 网关
 
   local _D_DNS
   local _D_INBOUNDS
   local _D_RULESETS
   local _D_EXP
   local _ANYTLS_REF
-  local _D_NTP_HTTP     # 新增：隔离 1.11+ 专属的 http_clients
-  local _D_ROUTE_TAIL   # 新增：隔离 1.11+ 专属的 default_domain_resolver
+  local _D_NTP_HTTP     # http_clients
+  local _D_ROUTE_TAIL   # default_domain_resolver
 
   if [ -z "$_ANYTLS_BLOCK" ]; then
     _ANYTLS_REF=""
@@ -1603,17 +1543,6 @@ FRAG_ADS_ROUTE
       | sed '$ s/,[[:space:]]*$//')
   fi
 
-  if [ "$_OUTFILE" = "client_1.11.4.json" ]; then
-    _D_DNS="${_DNS_BLOCK_1114}"
-    _D_INBOUNDS="${_INBOUNDS_1114}"
-    _D_RULESETS="${_ROUTE_RULESETS_1114}"
-    _D_EXP="${_EXP_BLOCK_1114}"
-    # 1.11.4 专修：完全去除 http_clients 数组，只保留基础 ntp
-    _D_NTP_HTTP='  "ntp": { "enabled": true, "interval": "30m0s", "server": "ntp.aliyun.com", "server_port": 123 },'
-    # 1.11.4 专修：去除 default_domain_resolver 和 default_http_client
-    _D_ROUTE_TAIL='    "final": "代理_469138946ba5fa",
-    "auto_detect_interface": true'
-    else
     # 最新版（client.json / OpenWrt）— 对齐 sing-box DNS schema
     _D_DNS="${_DNS_SERVERS}
     \"rules\": [
@@ -1657,7 +1586,6 @@ ${_DUO_DNS_RULE}
     "auto_detect_interface": true,
     "default_domain_resolver": "解析ALIDNS_469138946ba5fa",
     "default_http_client": "全局HTTP客户端路由代理"'
-  fi
 
 #    { "type": "urltest", "tag": "自动_469138946ba5fa", "outbounds": [ "${OUTBOUND_VLESS}", "${OUTBOUND_TROJAN}", ${_ANYTLS_REF}"${OUTBOUND_VMESS_REALITY}", "${OUTBOUND_VMESS_WS}", "${OUTBOUND_VMESS_WS_TLS}"${_EXTRA_CF_TAGS} ], "url": "http://cp.cloudflare.com/generate_204", "interval": "10m0s", "tolerance": 100 },
 #    { "type": "urltest", "tag": "自动_469138946ba5fa", "outbounds": [ "${OUTBOUND_VLESS}", "${OUTBOUND_TROJAN}", ${_ANYTLS_REF}"${OUTBOUND_VMESS_REALITY}", "${OUTBOUND_VMESS_WS_TLS}", "${OUTBOUND_VLESS_WS}"${_EXTRA_CF_TAGS} ], "url": "http://cp.cloudflare.com/generate_204", "interval": "10m0s", "tolerance": 100 },
@@ -1729,14 +1657,6 @@ gen_client "client_openwrt_sing-box.json" \
   "" \
   "$(get_shared_outbounds_anytls)" \
   "gateway"
-
-# ── 1.11.4 版 ────────────────────────────────────────────────
-gen_client "client_1.11.4.json" \
-  "" \
-  "${_CF_TAGS_CSV}" \
-  "${_CF_OB_JSON}" \
-  '{ "rule_set": "geosite-private", "outbound": "直连_469138946ba5fa" },' \
-  ""  # 留空，解决 1.11.4 不支持 AnyTLS 的报错
 
 # 全部节点分享链接
 # =====================================================================
@@ -2090,7 +2010,6 @@ NODES_CONFIG_TMP="${WORKDIR}/.tmp_client.json"
 
 set +e
 GROUPS_PATTERNS="$GROUPS_PATTERNS" python3 - \
-  "${WORKDIR}/client_1.11.4.json" \
   "${WORKDIR}/client.json" \
   "${WORKDIR}/client_openwrt_sing-box.json" << 'PY469138946ba5fa'
 import json, os, re, sys
@@ -2149,8 +2068,6 @@ for cfg_path in sys.argv[1:]:
 PY469138946ba5fa
 set -e
 
-echo "cat ${WORKDIR}/client_1.11.4.json"
-cat ${WORKDIR}/client_1.11.4.json
 echo "cat ${WORKDIR}/client.json"
 cat ${WORKDIR}/client.json
 echo "cat ${WORKDIR}/client_openwrt_sing-box.json"
@@ -2163,7 +2080,6 @@ echo "cat ${WORKDIR}/result.txt"
 cat ${WORKDIR}/result.txt
 
 echo "服务端最新版配置文件已生成在：${WORKDIR}/config.json"
-echo "客户端1.11.4版配置文件已生成在：${WORKDIR}/client_1.11.4.json"
 echo "客户端配置文件已生成在：${WORKDIR}/client.json"
 echo "客户端openwrt-sing-box版本配置文件已生成在：${WORKDIR}/client_openwrt_sing-box.json"
 echo "节点明文链接已生成在：${WORKDIR}/subscription.txt"
