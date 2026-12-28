@@ -6,6 +6,7 @@ export_nodes.py
 sing-box outbounds JSON。
 
 设计目标：
+0. 只面向最新的 sing-box（1.15 系列），不再做旧版本兼容。
 1. 只专注 VLESS / VMess / Trojan / TUIC / Hysteria2 / AnyTLS。
 2. 尽量完整地把这些 URI 中与 sing-box 当前 outbound schema 对应的参数转换出来。
 3. 不伪造 sing-box 不支持的 transport；例如 XHTTP 当前不能安全地当作稳定
@@ -22,7 +23,6 @@ sing-box outbounds JSON。
     --dedupe {identity,exact,none}
     --tag-suffix {bracket,number}
     --report FILE
-    --sing-box-version VERSION (default 1.14)
 """
 
 from __future__ import annotations
@@ -231,60 +231,10 @@ def add_warning(node: dict[str, Any], warning: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# sing-box schema version gate
+# 目标版本
 # ---------------------------------------------------------------------------
-
-class SingBoxVersion:
-    def __init__(self, value: str = "1.14") -> None:
-        text = str(value or "1.14").strip().lstrip("vV")
-        m = re.match(r"^(\d+)\.(\d+)(?:\.(\d+))?", text)
-        if not m:
-            raise ValueError(f"无法识别 sing-box 版本：{value!r}，例如 1.14 或 1.14.0")
-        self.major = int(m.group(1))
-        self.minor = int(m.group(2))
-        self.patch = int(m.group(3) or 0)
-
-    def at_least(self, major: int, minor: int, patch: int = 0) -> bool:
-        return (self.major, self.minor, self.patch) >= (major, minor, patch)
-
-    def __str__(self) -> str:
-        return f"{self.major}.{self.minor}.{self.patch}"
-
-
-def version_gate(node: dict[str, Any], version: SingBoxVersion) -> tuple[bool, str | None]:
-    """检查本脚本会输出的、明确有版本门槛的字段。
-    不猜测未来 schema；只对官方明确标注版本变化的字段做硬门槛。
-    """
-    # ================= 新增：处理 ECH 的 query_server_name 兼容性 =================
-    tls = node.get("tls")
-    if isinstance(tls, dict):
-        ech = tls.get("ech")
-        if isinstance(ech, dict) and "query_server_name" in ech:
-            # sing-box 1.11.x 及以下版本不支持 query_server_name 字段
-            if not version.at_least(1, 12):
-                ech.pop("query_server_name", None)
-                # 如果移除该字段后，ech 对象里只剩下了 "enabled": True (没有其他 config 原生配置)
-                # 这会导致 sing-box 依然报错，因此直接将整个 ech 节点删掉，降级为普通 TLS
-                if list(ech.keys()) == ["enabled"]:
-                    tls.pop("ech", None)
-    # ==============================================================================
-    # 增加 AnyTLS 的版本门槛拦截
-    if node.get("type") == "anytls":
-        # 设定 AnyTLS 至少需要 1.12+ (或更高版本)，如果目标版本低于此，则过滤掉
-        if not version.at_least(1, 12):
-            return False, f"AnyTLS 协议在 sing-box {version} 中不支持，已跳过该节点。"
-
-    if node.get("type") == "hysteria2":
-        obfs = node.get("obfs")
-        if obfs and not version.at_least(1, 14):
-            return False, "Hysteria2 obfs 在 sing-box 1.14.0 才加入；目标版本过旧，拒绝生成语义缩水的节点。"
-        if node.get("hop_interval_max") and not version.at_least(1, 14):
-            return False, "Hysteria2 hop_interval_max 需要 sing-box 1.14.0+。"
-        if node.get("bbr_profile") and not version.at_least(1, 14):
-            return False, "Hysteria2 bbr_profile 需要 sing-box 1.14.0+。"
-        if obfs and obfs.get("type") == "gecko" and (obfs.get("min_packet_size") is not None or obfs.get("max_packet_size") is not None) and not version.at_least(1, 14):
-            return False, "Hysteria2 Gecko packet-size 参数需要 sing-box 1.14.0+。"
-    return True, None
+# 只面向最新的 sing-box（1.15 系列）输出 outbounds，不再为旧版本做字段降级或节点过滤。
+TARGET_SING_BOX = "1.15"
 
 
 # ---------------------------------------------------------------------------
@@ -905,7 +855,12 @@ def parse_hysteria2(link: str) -> dict[str, Any] | None:
         query, "server_ports", "server-ports", "mport", default=""
     )
     if server_ports:
-        ranges = [item.strip() for item in re.split(r"[,|]", server_ports) if item.strip()]
+        # 分享链接常写 "2001-2100"，sing-box 要求 "2001:2100"
+        ranges = [
+            re.sub(r"^(\d+)\s*-\s*(\d+)$", r"\1:\2", item.strip())
+            for item in re.split(r"[,|]", server_ports)
+            if item.strip()
+        ]
         if ranges:
             outbound.pop("server_port", None)
             outbound["server_ports"] = ranges
@@ -1019,7 +974,7 @@ PARSERS = {
 # ---------------------------------------------------------------------------
 
 
-def process_links(content: str, sing_box_version: SingBoxVersion) -> tuple[list[dict[str, Any]], list[str]]:
+def process_links(content: str) -> tuple[list[dict[str, Any]], list[str]]:
     """解析一份订阅，返回 (nodes, warnings)。"""
     content = decode_subscription_if_needed(content)
     outbounds: list[dict[str, Any]] = []
@@ -1053,11 +1008,6 @@ def process_links(content: str, sing_box_version: SingBoxVersion) -> tuple[list[
             # XHTTP / 未识别 transport 无法生成可靠 sing-box 配置，直接跳过。
             if any("跳过该节点" in warning for warning in node_warnings):
                 continue
-
-        ok, version_warning = version_gate(node, sing_box_version)
-        if not ok:
-            warnings.append(f"第 {line_no} 行：{version_warning}")
-            continue
 
         outbounds.append(node)
 
@@ -1300,11 +1250,11 @@ def build_report(
     failed_sources: list[str],
     parser_warnings: list[dict[str, Any]],
     dedupe_mode: str,
-    sing_box_version: SingBoxVersion,
+    sing_box_version: str = TARGET_SING_BOX,
 ) -> dict[str, Any]:
     return {
         "version": 4,
-        "sing_box_version": str(sing_box_version),
+        "sing_box_version": sing_box_version,
         "dedupe_mode": dedupe_mode,
         "total_parsed": total_parsed,
         "unique_nodes": len(nodes),
@@ -1379,19 +1329,9 @@ def main() -> int:
         "--report",
         help="可选：输出聚合统计与节点来源报告 JSON",
     )
-    parser.add_argument(
-        "--sing-box-version",
-        default="1.14",
-        help="目标 sing-box schema 版本，默认 1.14；例如 1.14.0。只对有明确版本门槛的字段做兼容性检查。",
-    )
 
     args = parser.parse_args()
 
-    try:
-        sing_box_version = SingBoxVersion(args.sing_box_version)
-    except ValueError as exc:
-        print(f"错误：{exc}", file=sys.stderr)
-        return 2
     sources = split_sources(args.inputs)
 
     if not sources:
@@ -1410,7 +1350,7 @@ def main() -> int:
                 print(f"警告：输入内容为空，已跳过：{source}", file=sys.stderr)
                 continue
 
-            nodes, warnings = process_links(content, sing_box_version)
+            nodes, warnings = process_links(content)
             for warning in warnings:
                 parser_warnings.append({"source": source, "warning": warning})
                 print(f"警告：{source}: {warning}", file=sys.stderr)
@@ -1455,7 +1395,6 @@ def main() -> int:
         failed_sources=failed_sources,
         parser_warnings=parser_warnings,
         dedupe_mode=args.dedupe,
-        sing_box_version=sing_box_version,
     )
 
     clean_internal_fields(unique_nodes)
